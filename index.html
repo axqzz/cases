@@ -63,6 +63,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .sr{display:block;margin:14px 0}
 .sr input[type=text],.sr input[type=password]{display:block;width:100%;margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .ci{width:1.1em;height:1.1em;vertical-align:-.2em;border-radius:4px;object-fit:cover}
+.case{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;cursor:pointer;color:var(--tx)}
+.case:hover{border-color:var(--gold)}
+.cimg{display:block;max-width:100%;height:auto}
+.it i{display:flex;justify-content:center}
+.it.win{outline:3px solid var(--gold);outline-offset:-3px}
+.pool svg,.admin svg,.res svg{display:inline-block;vertical-align:-4px}
 </style>
 </head>
 <body>
@@ -71,20 +77,22 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <h1>Кейс-симулятор</h1>
   <div class="bal"><span class="coin" id="bal"></span><button class="btn ghost" onclick="openSet()">Настройки</button><button class="btn ghost" onclick="toggleAdmin()">Админ-панель</button></div>
 </header>
+<p id="notice" class="empty" style="font-size:12px;margin:0 0 12px">Владелец симулятора видит, кто онлайн, ваш ник и какие кейсы вы открываете. Ник можно поменять в настройках.</p>
 <div class="cases" id="cases"></div>
 <section class="stage" id="stage"></section>
-<section class="stage">
+<section class="stage" id="invSec">
   <div class="row" style="justify-content:space-between"><h2 style="font-size:16px">Инвентарь</h2><button class="btn ghost" onclick="sellAll()">Продать всё</button></div>
   <div class="inv" id="inv"></div>
   <p class="empty" style="font-size:13px">Нажми на предмет, чтобы продать его за монеты. Выводить ничего нельзя: это только симулятор.</p>
 </section>
-<section class="stage"><h2 style="font-size:16px">Индекс кирок <span id="idxN" class="empty"></span></h2><div id="idx"></div>
+<section class="stage" id="idxSec"><h2 style="font-size:16px">Индекс кирок <span id="idxN" class="empty"></span></h2><div id="idx"></div>
 </section>
 </div>
 <dialog id="setd">
   <h2 style="font-size:16px">Настройки</h2>
   <label class="sr"><input type="checkbox" id="sAbbr" onchange="setAbbr(this.checked)"> Сокращать числа (1к, 1М, 1млрд)</label>
   <label class="sr">Название валюты<input type="text" id="sName" maxlength="20" oninput="setCur(this.value)" placeholder="например, Крипта"></label>
+  <label class="sr">Ник (виден владельцу)<input type="text" id="sNick" maxlength="20" oninput="setNick(this.value)"></label>
   <div class="sr">Значок валюты<div class="row" style="margin-top:6px"><input type="file" accept="image/*" onchange="setIcon(this)" style="max-width:190px"><button class="btn ghost" onclick="clearIcon()">Убрать</button></div></div>
   <p id="sPrev" class="empty"></p>
   <button class="btn" onclick="this.closest('dialog').close()">Готово</button>
@@ -97,6 +105,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 </dialog>
 <aside class="admin" id="admin" aria-label="Админ-панель">
   <div class="row" style="justify-content:space-between"><h2 style="font-size:16px">Админ-панель</h2><button class="btn ghost" onclick="toggleAdmin()">Закрыть</button></div>
+  <h3>Онлайн сейчас</h3><div id="aOnline" style="font-size:13px"></div>
+  <h3>Последние действия</h3><div id="aLog" style="max-height:160px;overflow:auto;font-size:13px"></div>
   <h3>Баланс</h3>
   <div class="row"><input type="number" id="aAmt" value="1000" style="flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px">
   <button class="btn" onclick="addBal(1)">Выдать</button><button class="btn ghost" onclick="addBal(0)">Установить</button></div>
@@ -146,7 +156,7 @@ function defCases(){
  var cs=baseCases(),X=[['Кирка шахтёра-призрака','👻','Первая кирка мира','🌠'],['Кирка берсерка','💀','Кирка бога войны','⚔️'],['Кирка мифа','🦄','Кирка создателя','✨'],['Кирка титана','🗿','Кирка повелителя огня','🔥'],['Кирка Нептуна','🧜','Кирка Пучины','🌀'],['Кирка чёрной дыры','⚫','Кирка вселенной','🪐'],['Кирка трона','👸','Кирка бога-короля','🏆']];
  cs.forEach(function(c,i){if(!X[i])return;c.items.push({n:X[i][0],v:c.price*20,w:1.2,r:'m',e:X[i][1]},{n:X[i][2],v:c.price*100,w:0.25,r:'g',e:X[i][3]})});
  return cs}
-function fresh(){var t=S.set;S=def();S.set=t}
+function fresh(){var t=S.set;S=def();S.set=t;LAST='сбросил прогресс'}
 function def(){return {set:{abbr:true,name:'',icon:''},ver:3,found:{},bal:1000,luck:0,cases:defCases(),inv:[],sel:0,forced:null}}
 var S=def(),admCase=0,busy=false,CELL=118,N=1,FAST=false;
 try{var raw=localStorage.getItem('caseSim2');if(raw){var p=JSON.parse(raw);if(p&&p.cases)S=p}}catch(e){}
@@ -163,7 +173,7 @@ function fmt(n){
 function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function cur(){var t=S.set||{};return (t.icon?'<img class="ci" src="'+t.icon+'" alt="">':'◎')+(t.name?' '+esc(t.name):'')}
 function renderSet(){var e=document.getElementById('sPrev');if(e)e.innerHTML='Так выглядит: '+fmt(12500)+' '+cur()}
-function openSet(){var t=S.set;document.getElementById('sAbbr').checked=!!t.abbr;document.getElementById('sName').value=t.name||'';renderSet();document.getElementById('setd').showModal()}
+function openSet(){var t=S.set;document.getElementById('sAbbr').checked=!!t.abbr;document.getElementById('sName').value=t.name||'';document.getElementById('sNick').value=t.nick||'';renderSet();document.getElementById('setd').showModal()}
 function setAbbr(v){S.set.abbr=v;save();render()}
 function setCur(v){S.set.name=v.slice(0,20);save();render()}
 function setIcon(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var cv=document.createElement('canvas');cv.width=cv.height=64;var w=im.naturalWidth||64,h=im.naturalHeight||64,m=Math.min(w,h);cv.getContext('2d').drawImage(im,(w-m)/2,(h-m)/2,m,m,0,0,64,64);S.set.icon=cv.toDataURL('image/png');save();render()};im.onerror=function(){alert('Не удалось прочитать картинку')};im.src=r.result};r.readAsDataURL(f);inp.value=''}
@@ -176,34 +186,49 @@ function pick(c){
   for(var i=0;i<c.items.length;i++){x-=ew(c.items[i]);if(x<=0)return c.items[i]}
   return c.items[0];
 }
-function cell(it){return '<div class="it" style="--c:'+RAR[it.r][1]+'"><i>'+it.e+'</i><span>'+it.n+'</span><small>'+fmt(it.v)+'</small></div>'}
+var HEADS=['M6 14 Q24 -2 42 14 L38 18 Q24 8 10 18Z','M5 12 L24 4 L43 12 L40 17 L24 11 L8 17Z','M7 16 Q10 4 24 4 Q38 4 41 16 L36 15 Q33 9 24 9 Q15 9 12 15Z','M4 14 L24 2 L44 14 L40 19 L24 9 L8 19Z','M6 12 L16 6 L24 12 L32 6 L42 12 L38 17 L24 10 L10 17Z','M8 16 Q24 -4 40 16 L35 17 Q24 6 13 17Z','M6 18 L12 6 L24 12 L36 6 L42 18 L36 15 L24 17 L12 15Z'];
+function ico(it,px){
+  px=px||34;var c=RAR[it.r][1],h=0,k,glow=(it.r==='m'||it.r==='l'||it.r==='g'||it.r==='s');
+  for(k=0;k<it.n.length;k++)h=(h*31+it.n.charCodeAt(k))%7;
+  return '<svg width="'+px+'" height="'+px+'" viewBox="0 0 48 48"'+(glow?' style="filter:drop-shadow(0 0 4px '+c+')"':'')+'><rect x="22" y="12" width="4" height="33" rx="2" fill="#a9733a"/><path d="'+HEADS[h]+'" fill="'+c+'" stroke="rgba(0,0,0,.35)" stroke-width="1"/><circle cx="24" cy="45" r="2.5" fill="'+c+'"/></svg>';
+}
+var CP=[['#8a5a2b','#3b2a1a','#f2b84b','⛏️'],['#64748b','#1e293b','#cbd5e1','⚔️'],['#7c3aed','#2e1065','#f2b84b','👑'],['#dc2626','#450a0a','#ff9f43','🌋'],['#0ea5e9','#0c2a4a','#7dd3fc','🌊'],['#6366f1','#0f0a3c','#c4b5fd','🪐'],['#d4a017','#4a3200','#fff1b8','💎'],['#ff2d55','#16001f','#ffd60a','🌑']];
+function caseSvg(i,px){
+  var p=CP[i%CP.length],id='g'+i+'_'+px;
+  return '<svg class="cimg" width="'+px+'" height="'+Math.round(px*0.8)+'" viewBox="0 0 150 120"><defs><radialGradient id="'+id+'"><stop offset="0" stop-color="'+p[2]+'" stop-opacity=".5"/><stop offset="1" stop-color="'+p[2]+'" stop-opacity="0"/></radialGradient><linearGradient id="'+id+'b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+p[0]+'"/><stop offset="1" stop-color="'+p[1]+'"/></linearGradient></defs><ellipse cx="75" cy="62" rx="70" ry="55" fill="url(#'+id+')"/><rect x="25" y="55" width="100" height="50" rx="8" fill="url(#'+id+'b)" stroke="'+p[2]+'" stroke-width="2"/><path d="M22 58 Q22 28 75 28 Q128 28 128 58Z" fill="url(#'+id+'b)" stroke="'+p[2]+'" stroke-width="2"/><rect x="66" y="52" width="18" height="22" rx="4" fill="'+p[2]+'"/><text x="75" y="48" font-size="26" text-anchor="middle">'+p[3]+'</text></svg>';
+}
+function cell(it){return '<div class="it" style="--c:'+RAR[it.r][1]+'"><i>'+ico(it,44)+'</i><span>'+esc(it.n)+'</span><small>'+fmt(it.v)+'</small></div>'}
 function render(){
   document.getElementById('bal').innerHTML=fmt(S.bal)+' '+cur()+'';
   document.getElementById('cases').innerHTML=S.cases.map(function(c,i){
-    return '<button class="case'+(i===S.sel?' on':'')+'" onclick="selCase('+i+')"><b>'+c.name+'</b><span>'+fmt(c.price)+' '+cur()+'</span></button>'}).join('');
-  if(!busy)renderStage();
-  renderIndex();renderSet();var inv=document.getElementById('inv');
-  inv.innerHTML=S.inv.length?S.inv.map(function(it,i){return '<div class="it" style="--c:'+RAR[it.r][1]+'" onclick="sell('+i+')" title="Продать">'+'<i>'+it.e+'</i><span>'+it.n+'</span><small>'+fmt(it.v)+' '+cur()+'</small></div>'}).join(''):'<span class="empty">Пока пусто. Открой кейс.</span>';
+    return '<button class="case" onclick="selCase('+i+')">'+caseSvg(i,150)+'<b>'+c.name+'</b><span>'+fmt(c.price)+' '+cur()+'</span></button>'}).join('');
+  if(!busy&&!KEEP)renderStage();
+  applyView();renderIndex();renderSet();pres();var inv=document.getElementById('inv');
+  inv.innerHTML=S.inv.length?S.inv.map(function(it,i){return '<div class="it" style="--c:'+RAR[it.r][1]+'" onclick="sell('+i+')" title="Продать">'+'<i>'+ico(it,44)+'</i><span>'+it.n+'</span><small>'+fmt(it.v)+' '+cur()+'</small></div>'}).join(''):'<span class="empty">Пока пусто. Открой кейс.</span>';
 }
 function isFound(c,k){return !!S.found[c.name+'|'+k]}
 function lockCell(){return '<div class="it" style="--c:var(--line)"><i>❔</i><span>???</span><small>&nbsp;</small></div>'}
-function reelIdle(c){var f=c.items.filter(function(i,k){return isFound(c,k)});return f.length?f.concat(f,f).map(cell).join(''):lockCell()}
-function info(k){var c=S.cases[S.sel],i=c.items[k];document.getElementById('pinfo').innerHTML=i.e+' '+i.n+': '+(i.r==='s'?'особый предмет, цены нет':'цена <b>'+fmt(i.v)+' '+cur()+'</b>')}
+function reelIdle(c){return c.items.concat(c.items,c.items).map(cell).join('')}
+function info(k){var c=S.cases[S.sel],i=c.items[k];document.getElementById('pinfo').innerHTML=ico(i,16)+' '+i.n+': '+(i.r==='s'?'особый предмет, цены нет':'цена <b>'+fmt(i.v)+' '+cur()+'</b>')}
 function renderIndex(){
   var f=0,tot=0;
-  var h=S.cases.map(function(c){var cf=0;var items=c.items.map(function(i,k){tot++;if(isFound(c,k)){f++;cf++;return '<div style="--c:'+RAR[i.r][1]+'">'+i.e+' '+i.n+'<small>'+RAR[i.r][0]+' · '+(i.r==='s'?'сброс':fmt(i.v)+' '+cur()+'')+'</small></div>'}return '<div class="lk">❔ ???<small>Не найдена</small></div>'}).join('');
+  var h=S.cases.map(function(c){var cf=0;var items=c.items.map(function(i,k){tot++;if(isFound(c,k)){f++;cf++;return '<div style="--c:'+RAR[i.r][1]+'">'+ico(i,16)+' '+i.n+'<small>'+RAR[i.r][0]+' · '+(i.r==='s'?'сброс':fmt(i.v)+' '+cur()+'')+'</small></div>'}return '<div class="lk">❔ ???<small>Не найдена</small></div>'}).join('');
     return '<h3 style="font-size:13px;margin:16px 0 0">'+c.name+' ('+cf+'/'+c.items.length+')</h3><div class="pool">'+items+'</div>'}).join('');
   document.getElementById('idx').innerHTML=h;document.getElementById('idxN').textContent=f+' / '+tot;
 }
 function renderStage(){
   var c=S.cases[S.sel],t=total(c);
-  document.getElementById('stage').innerHTML='<div class="row" style="justify-content:space-between"><h2 style="font-size:18px">'+c.name+'</h2><div class="row">'+[1,3,5,10,100].map(function(n){return '<button class="btn ghost'+(n===N?' on':'')+'" onclick="setN('+n+')">×'+n+'</button>'}).join('')+'<button class="btn ghost'+(FAST?' on':'')+'" onclick="toggleFast()">⚡ Быстро</button><button class="btn" id="openBtn" onclick="openCase()"'+(S.bal<c.price*N?' disabled':'')+'>Открыть за '+fmt(c.price*N)+' '+cur()+'</button></div></div>'
+  document.getElementById('stage').innerHTML='<div class="row" style="justify-content:space-between"><div class="row"><button class="btn ghost" onclick="goHome()">← Кейсы</button>'+caseSvg(S.sel,56)+'<h2 style="font-size:18px">'+c.name+'</h2></div><div class="row">'+[1,3,5,10,100].map(function(n){return '<button class="btn ghost'+(n===N?' on':'')+'" onclick="setN('+n+')">×'+n+'</button>'}).join('')+'<button class="btn ghost'+(FAST?' on':'')+'" onclick="toggleFast()">⚡ Быстро</button><button class="btn" id="openBtn" onclick="openCase()"'+(S.bal<c.price*N?' disabled':'')+'>Открыть за '+fmt(c.price*N)+' '+cur()+'</button></div></div>'
   +'<div class="view"><div class="reel" id="reel">'+reelIdle(c)+'</div></div><div class="res" id="res"></div>'
-  +'<p class="empty" style="margin:14px 0 0;font-size:13px">Открыто '+c.items.filter(function(i,k){return isFound(c,k)}).length+' из '+c.items.length+'. Нажми на кирку, чтобы узнать цену.</p><div class="pool">'+c.items.map(function(i,k){return isFound(c,k)?'<button class="pi" style="--c:'+RAR[i.r][1]+'" onclick="info('+k+')">'+i.e+' '+i.n+'<small>'+RAR[i.r][0]+' · '+(ew(i)/t*100).toFixed(2)+'%</small></button>':'<div class="pi lk">❔ ???<small>Ещё не выпадала</small></div>'}).join('')+'</div><div class="res" id="pinfo"></div>';
+  +'<p class="empty" style="margin:14px 0 0;font-size:13px">Содержимое кейса. Нажми на кирку, чтобы узнать цену.</p><div class="pool">'+c.items.map(function(i,k){return true?'<button class="pi" style="--c:'+RAR[i.r][1]+'" onclick="info('+k+')">'+ico(i,16)+' '+i.n+'<small>'+RAR[i.r][0]+' · '+(ew(i)/t*100).toFixed(2)+'%</small></button>':'<div class="pi lk">❔ ???<small>Ещё не выпадала</small></div>'}).join('')+'</div><div class="res" id="pinfo"></div>';
 }
-function selCase(i){if(busy)return;S.sel=i;save();render()}
-function setN(n){if(busy)return;N=n;render()}
-function toggleFast(){if(busy)return;FAST=!FAST;render()}
+function selCase(i){if(busy)return;location.hash='case-'+i}
+function goHome(){if(busy)return;location.hash='home'}
+var KEEP=false,VIEW='home';
+function route(){var m=/^#case-(\d+)$/.exec(location.hash),i=m?+m[1]:-1;if(i>=0&&i<S.cases.length){S.sel=i;VIEW='case'}else VIEW='home';KEEP=false}
+function applyView(){var h=VIEW==='home';['cases','invSec','idxSec','notice'].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display=h?'':'none'});document.getElementById('stage').style.display=h?'none':''}
+function setN(n){if(busy)return;N=n;KEEP=false;render()}
+function toggleFast(){if(busy)return;FAST=!FAST;KEEP=false;render()}
 function openCase(){
   var c=S.cases[S.sel],cost=c.price*N;if(busy||S.bal<cost)return;
   busy=true;S.bal-=cost;
@@ -211,19 +236,19 @@ function openCase(){
   for(k=0;k<40;k++)arr.push(pick2(c));
   arr[34]=win;
   var reel=document.getElementById('reel'),view=reel.parentNode;
-  reel.style.transition='none';reel.style.transform='translateX(0)';
-  reel.innerHTML=arr.map(function(it){return isFound(c,c.items.indexOf(it))?cell(it):lockCell()}).join('');
+  document.getElementById('res').innerHTML='';reel.style.transition='none';reel.style.transform='translateX(0)';
+  reel.innerHTML=arr.map(function(it){return cell(it)}).join('');
   document.getElementById('openBtn').disabled=true;
   document.getElementById('bal').innerHTML=fmt(S.bal)+' '+cur()+'';
-  var off=34*CELL+55-view.clientWidth/2+(Math.random()*60-30);
+  var tc=reel.children[34],off=tc.offsetLeft+tc.offsetWidth/2-view.clientWidth/2+(Math.random()*50-25);
   void reel.offsetWidth;
   var fast=window.matchMedia('(prefers-reduced-motion:reduce)').matches,quick=FAST&&!fast;
   reel.style.transition=fast?'none':'transform '+(quick?'0.9s':'4.2s')+' cubic-bezier(.12,.7,.1,1)';
   reel.style.transform='translateX(-'+off+'px)';
   setTimeout(function(){
     if(drops.some(function(w){return w.r==='s'})){fresh();busy=false;save();render();renderAdmin();document.getElementById('res').innerHTML='<span style="color:#ff3b3b">❓ Выпал СЕКРЕТ: весь прогресс сброшен.</span>';return}
-    drops.forEach(function(w){S.found[c.name+'|'+c.items.indexOf(w)]=1;S.inv.push({n:w.n,v:w.v,r:w.r,e:w.e})});busy=false;save();render();
-    var g={};drops.forEach(function(w){g[w.n]=g[w.n]||{w:w,c:0};g[w.n].c++});document.getElementById('res').innerHTML='Выпало: '+Object.keys(g).map(function(k){var o=g[k];return '<span style="color:'+RAR[o.w.r][1]+'">'+o.w.e+' '+o.w.n+(o.c>1?' ×'+o.c:'')+'</span>'}).join(', ')+' — всего на '+fmt(drops.reduce(function(a,w){return a+w.v},0))+' '+cur()+'';
+    LAST='Открыл «'+c.name+'» ×'+N+', лучший дроп: '+win.n;drops.forEach(function(w){S.found[c.name+'|'+c.items.indexOf(w)]=1;S.inv.push({n:w.n,v:w.v,r:w.r,e:w.e})});busy=false;save();KEEP=true;render();KEEP=false;tc.classList.add('win');document.getElementById('openBtn').disabled=S.bal<cost;
+    var g={},sum=0;drops.forEach(function(w){g[w.n]=g[w.n]||{w:w,c:0};g[w.n].c++;sum+=w.v});document.getElementById('res').innerHTML='Выпало на '+fmt(sum)+' '+cur()+(N>1?' (на рулетке показан лучший дроп)':'')+'<div class="inv">'+Object.keys(g).map(function(k){var o=g[k];return '<div class="it" style="--c:'+RAR[o.w.r][1]+'"><i>'+ico(o.w,44)+'</i><span>'+esc(o.w.n)+'</span><small>'+(o.c>1?'×'+o.c+' · ':'')+fmt(o.w.v)+'</small></div>'}).join('')+'</div>';
   },fast?50:(quick?1000:4400));
 }
 function pick2(c){var t=total(c),x=Math.random()*t;for(var i=0;i<c.items.length;i++){x-=ew(c.items[i]);if(x<=0)return c.items[i]}return c.items[0]}
@@ -241,13 +266,13 @@ function checkPwd(){
   if(document.getElementById('pwdIn').value==='894432'){ADM=true;document.getElementById('pwd').close();toggleAdmin()}
   else{document.getElementById('pwdErr').textContent='Неверный пароль';document.getElementById('pwdIn').select()}
 }
-function renderAdmin(){
+function renderAdmin(){renderOnline();
   document.getElementById('luck').value=S.luck;document.getElementById('luckV').textContent=S.luck;
   document.getElementById('aCase').innerHTML=S.cases.map(function(c,i){return '<option value="'+i+'"'+(i===admCase?' selected':'')+'>'+c.name+'</option>'}).join('');
   var c=S.cases[admCase],t=total(c);
   document.getElementById('aPrice').value=c.price;
   document.getElementById('aTable').innerHTML='<tr><td></td><td>Вес</td><td>Шанс</td></tr>'+c.items.map(function(i,k){
-    return '<tr><td>'+i.e+' <input type="text" value="'+i.n.replace(/"/g,'&quot;')+'" onchange="setName('+k+',this.value)" style="width:120px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px"></td><td><input type="number" min="0" step="any" value="'+i.w+'" onchange="setW('+k+',this.value)"></td><td>'+(ew(i)/t*100).toFixed(2)+'%</td></tr>'}).join('');
+    return '<tr><td>'+ico(i,16)+' <input type="text" value="'+i.n.replace(/"/g,'&quot;')+'" onchange="setName('+k+',this.value)" style="width:120px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px"></td><td><input type="number" min="0" step="any" value="'+i.w+'" onchange="setW('+k+',this.value)"></td><td>'+(ew(i)/t*100).toFixed(2)+'%</td></tr>'}).join('');
   document.getElementById('aForce').innerHTML='<option value="">Выключено</option>'+c.items.map(function(i,k){
     var on=S.forced&&S.forced.c===admCase&&S.forced.i===k;return '<option value="'+k+'"'+(on?' selected':'')+'>'+i.n+'</option>'}).join('');
 }
@@ -261,7 +286,35 @@ function setPrice(v){S.cases[admCase].price=Math.max(0,parseFloat(v)||0);save();
 function setForce(v){S.forced=v===''?null:{c:admCase,i:+v};save()}
 function unlockAll(){S.cases.forEach(function(c){c.items.forEach(function(i,k){S.found[c.name+'|'+k]=1})});save();render();renderAdmin()}
 function resetAll(){if(confirm('Сбросить баланс, инвентарь и шансы?')){fresh();save();render();renderAdmin()}}
-render();
+window.addEventListener('hashchange',function(){if(busy)return;route();render();window.scrollTo(0,0)});
+route();render();
+/* онлайн: виден только владельцу в админ-панели */
+var ROOM=null,PEERS=[],LOG=[],LASTA={},LAST='зашёл на сайт',GN='Гость-'+Math.random().toString(36).slice(2,6);
+function pres(){try{if(ROOM)ROOM.presence({n:(S.set&&S.set.nick)||GN,a:LAST,c:S.cases[S.sel]?S.cases[S.sel].name:'',b:Math.round(S.bal)})}catch(e){}}
+function setNick(v){S.set.nick=v.slice(0,20);save();pres()}
+function renderOnline(){
+  var el=document.getElementById('aOnline');if(!el)return;
+  var o=PEERS.filter(function(p){return !p.isMe&&p.kind==='viewer'});
+  el.innerHTML=o.length?o.map(function(p){var d=p.presence||{};return '<div>'+esc(d.n||'Гость')+': '+esc(d.a||'')+' <small>(кейс «'+esc(d.c||'')+'», баланс '+fmt(+d.b||0)+')</small></div>'}).join(''):'<span class="empty">Сейчас никого, кроме тебя.</span>';
+  var lg=document.getElementById('aLog');
+  if(lg)lg.innerHTML=LOG.length?LOG.slice(-30).reverse().map(function(l){return '<div><small>'+esc(l.t)+'</small> '+esc(l.n)+': '+esc(l.a)+'</div>'}).join(''):'<span class="empty">Пока пусто.</span>';
+}
+(async function(){
+  try{
+    if(!window.claude||!claude.use)return;
+    var r=await claude.use('room');if(!r)return;
+    ROOM=r;
+    r.onPeers(function(ch){
+      PEERS=ch.peers;
+      ch.joined.concat(ch.updated).forEach(function(p){
+        if(p.isMe)return;var d=p.presence||{};
+        if(d.a&&LASTA[p.peer]!==d.a){LASTA[p.peer]=d.a;LOG.push({t:new Date().toLocaleTimeString('ru-RU'),n:d.n||'Гость',a:d.a})}
+      });
+      renderOnline();
+    });
+    pres();
+  }catch(e){}
+})();
 </script>
 </body>
 </html>
