@@ -128,6 +128,28 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .inv .it:hover{transform:translateY(-2px)}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:16px}
 .bal{flex-wrap:wrap}
+/* ===== Второй мир ===== */
+.world{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 16px;margin-bottom:16px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--tx);transition:transform .15s,border-color .15s,box-shadow .15s}
+.world .wg-ico{flex:0 0 52px;height:52px;display:grid;place-items:center}
+.world .wg-tx{flex:1;min-width:0}.world .wg-tx b{display:block;font-family:Unbounded,sans-serif;font-size:15px}
+.world .wg-tx small{display:block;color:var(--mut);font-size:12.5px;line-height:1.35;margin-top:2px}
+.world .wg-st{font-size:22px;color:var(--mut)}
+.world.locked{opacity:.85;border-style:dashed}
+.world.locked .wg-tx b{color:var(--mut)}
+.world.open{border-color:#3dffa0;box-shadow:0 0 24px -6px #3dffa0;animation:wpulse 2.4s ease-in-out infinite}
+.world.open .wg-tx b,.world.open .wg-st{color:#3dffa0}
+.world.open:hover{transform:translateY(-2px)}
+.world.shake{animation:upshake .5s}
+@keyframes wpulse{50%{box-shadow:0 0 34px -2px #3dffa0}}
+.worlddlg{width:min(460px,calc(100% - 24px));border-radius:20px;padding:0;overflow:hidden;border-color:#3dffa0;background:radial-gradient(circle at 50% 0%,#0f3b2a,var(--panel) 70%)}
+.worlddlg::backdrop{background:rgba(2,10,6,.8);backdrop-filter:blur(4px)}
+.wd-in{padding:28px 22px;text-align:center}
+.wd-soon{font-size:34px;letter-spacing:.06em;color:#3dffa0;margin:10px 0 0;text-shadow:0 0 18px #3dffa0aa}
+.wd-soon .dots{display:inline-block;animation:wblink 1.4s infinite}
+.wd-en{font-family:Unbounded,sans-serif;color:var(--mut);margin:4px 0 14px}
+.wd-tx{color:var(--mut);font-size:14px;margin:0 0 20px}
+@keyframes wblink{50%{opacity:.2}}
+@media(prefers-reduced-motion:reduce){.world.open,.world.shake,.wd-soon .dots{animation:none}}
 </style>
 </head>
 <body>
@@ -136,6 +158,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
   <h1>Кейс-симулятор</h1>
   <div class="bal"><span class="coin" id="bal"></span><span id="who"></span><button class="btn ghost" onclick="openUpgrade()">Апгрейдер</button><button class="btn ghost" onclick="openProfile()">Профиль</button><button class="btn ghost" onclick="openSet()">Настройки</button><button id="adminAccess" class="btn ghost" onclick="toggleAdmin()" hidden>Админ-панель</button></div>
 </header>
+<button id="worldGate" class="world locked" onclick="openWorld()"></button>
 <div class="cases" id="cases"></div>
 <section class="stage" id="lbSec" style="display:none"><div class="row" style="justify-content:space-between"><h2 style="font-size:16px">Лучшие дропы игроков</h2><button class="btn ghost" onclick="loadBoard()">Обновить</button></div><p id="prof" class="empty" style="margin:8px 0"></p><div id="lb"></div></section>
 <section class="stage" id="stage"></section>
@@ -158,6 +181,9 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 <div class="uppanel"><h3>1. Выбери свою кирку</h3><div class="upsrc" id="upSrcGrid"></div></div>
 <div class="uppanel"><div class="uprow"><h3>2. Выбери, во что улучшить</h3><div class="upfilters" id="upFilters"></div></div><div class="uptgt" id="upTgtGrid"></div></div>
 <div class="upbar"><span class="upwarn">⚠ При неудаче твоя кирка исчезнет навсегда.</span><button class="btn" id="upRun" onclick="runUpgrade()">Улучшить</button></div>
+</dialog>
+<dialog id="worldDialog" class="worlddlg">
+<div class="wd-in"><div class="wd-ico" id="wdIco"></div><h2 class="wd-soon">СКОРО<span class="dots">...</span></h2><p class="wd-en">SOON...</p><p class="wd-tx">Второй мир с совсем другими сундуками уже в разработке.</p><button class="btn" onclick="document.getElementById('worldDialog').close()">← Вернуться в первый мир</button></div>
 </dialog>
 <dialog id="setd">
   <h2 style="font-size:16px">Настройки</h2>
@@ -202,8 +228,8 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 window.onerror=function(m,u,l){var d=document.createElement('div');d.style.cssText='position:fixed;left:0;right:0;bottom:0;background:#b00020;color:#fff;padding:8px;font:12px monospace;z-index:99';d.textContent='Ошибка: '+m+' (строка '+l+')';document.body.appendChild(d)};
 /* ОНЛАЙН: вставь сюда данные проекта Supabase (Project URL и anon public key). Пока пусто, игра работает без онлайна. */
 var SB_URL='https://tkgwwokxralfutzekmts.supabase.co',SB_KEY='sb_publishable_E1OT_f86BxC78NlyQiub4A_4DtPuD_x';
-var RAR={c:['Обычный','#8c93ad'],u:['Необычный','#4fd1a5'],r:['Редкий','#5aa9ff'],e:['Эпический','#b076ff'],m:['Мифический','#ff5a7a'],l:['Легендарный','#f2b84b'],g:['Божественный','#ff8ad8'],s:['Секретный','#ff3b3b']};
-var TIER={c:0,u:1,r:2,e:3,m:4,l:5,g:6,s:0};
+var RAR={c:['Обычный','#8c93ad'],u:['Необычный','#4fd1a5'],r:['Редкий','#5aa9ff'],e:['Эпический','#b076ff'],m:['Мифический','#ff5a7a'],l:['Легендарный','#f2b84b'],g:['Божественный','#ff8ad8'],w:['Мировая','#3dffa0'],s:['Секретный','#ff3b3b']};
+var TIER={c:0,u:1,r:2,e:3,m:4,l:5,g:6,w:6,s:0};
 function baseCases(){return [
  {name:'Шахта',price:100,items:[
   {n:'Ржавая кирка',v:40,w:50,r:'c',e:'⛏️'},{n:'Угольщик',v:60,w:30,r:'c',e:'⚒️'},{n:'Железный клюв',v:150,w:14,r:'u',e:'🔨'},
@@ -244,21 +270,71 @@ function defCases(){
     c.items.push({n:'Запасная кирка «'+c.name+'»',v:Math.max(1,Math.round(c.price*.3)),w:35,r:'c',e:'⛏️'},{n:'Особая кирка «'+c.name+'»',v:Math.round(c.price*3.5),w:10,r:'r',e:'⛏️'},{n:'Тайная кирка «'+c.name+'»',v:Math.round(c.price*35),w:.8,r:'m',e:'⛏️'});
     c.items.forEach(function(i){i.w=+(i.w*B[i.r]).toFixed(3)});
   });
+  cs=cs.concat(newCases());upgradeCases(cs);
   cs.sort(function(a,b){return a.price-b.price});
   return cs}
+/* ===== Новые кейсы и больше обычных кирок ===== */
+function mkCase(name,price,T){
+ /* T: 4 обычных [имя,эмодзи], затем необычная, редкая, эпическая, мифическая, легендарная, божественная */
+ var R=['c','c','c','c','u','r','e','m','l','g'],M=[.06,.1,.15,.22,.9,2.2,6,18,45,110],W=[26,22,18,14,12,6,2.6,.9,.35,.08];
+ return {name:name,price:price,items:T.map(function(t,k){return {n:t[0],v:Math.max(1,Math.round(price*M[k])),w:W[k],r:R[k],e:t[1]}})}}
+function newCases(){return [
+ mkCase('Ржавый сундук',5,[['Гнутая скрепка-кирка','📎'],['Ржавый гвоздь','🔩'],['Сломанная ручка','🖊️'],['Игрушечная кирка','🧸'],['Кирка копателя','⛏️'],['Кирка кладоискателя','🧭'],['Кирка пирата','🏴‍☠️'],['Кирка капитана','⚓'],['Золотой дублон-бур','🪙'],['Кирка Дэйви Джонса','🐙']]),
+ mkCase('Грибная пещера',75,[['Споровая кирка','🍄'],['Мокрая кирка','💧'],['Кирка-мухомор','🍄'],['Плесневый клюв','🦠'],['Светящийся бур','✨'],['Кирка мицелия','🕸️'],['Кирка грибного короля','👑'],['Кирка феи','🧚'],['Кирка древнего гриба','🌳'],['Кирка Великой Споры','🌌']]),
+ mkCase('Пиратский клад',750,[['Ржавый крюк','🪝'],['Кирка юнги','🐚'],['Деревянная кирка с корабля','🚢'],['Кирка из бочки рома','🍺'],['Абордажный топор','🪓'],['Кирка штурмана','🧭'],['Кирка чёрной бороды','🏴‍☠️'],['Проклятая кирка','💀'],['Кирка Летучего голландца','👻'],['Кирка морского бога','🔱']]),
+ mkCase('Кибер-шахта',3500,[['Битая пиксель-кирка','🟦'],['Кирка из принтера','🖨️'],['Кирка-дрон','🤖'],['Кабельный бур','🔌'],['Неоновая кирка','💡'],['Кирка хакера','💻'],['Квантовый бур','⚛️'],['Кирка нейросети','🧠'],['Кирка матрицы','🟩'],['Кирка сингулярности','♾️']]),
+ mkCase('Дикий Запад',15000,[['Кирка старателя','🤠'],['Ржавый револьвер-бур','🔫'],['Кирка ковбоя','🐎'],['Кирка из салуна','🍻'],['Шериф-бур','⭐'],['Золотая лихорадка','💰'],['Кирка бандита','🎭'],['Кирка рейнджера','🌵'],['Кирка легенды прерий','🦅'],['Кирка Дикого Билла','🏜️']]),
+ mkCase('Подземелье лича',60000,[['Костяная кирка','🦴'],['Паутинная кирка','🕷️'],['Кирка скелета','💀'],['Кирка зомби','🧟'],['Кирка некроманта','☠️'],['Кирка призрака','👻'],['Кирка вампира','🧛'],['Кирка тёмного рыцаря','🗡️'],['Посох-кирка лича','🔮'],['Кирка Повелителя смерти','⚰️']]),
+ mkCase('Сад самураев',250000,[['Бамбуковая кирка','🎋'],['Кирка ученика','🥋'],['Кирка рисовода','🌾'],['Кирка из чайного домика','🍵'],['Кирка ронина','🏯'],['Кирка ниндзя','🥷'],['Кирка сёгуна','⛩️'],['Кирка дракона ветра','🐲'],['Катана-бур','⚔️'],['Кирка Аматэрасу','🌸']]),
+ mkCase('Небесный замок',3000000,[['Облачная кирка','☁️'],['Перьевая кирка','🪶'],['Кирка ветра','💨'],['Кирка из радуги','🌈'],['Кирка ангела','😇'],['Кирка небесной стражи','🛡️'],['Кирка архангела','👼'],['Кирка громовержца','⚡'],['Кирка Олимпа','🏛️'],['Кирка Творца небес','🌟']]),
+ mkCase('Машина времени',30000000,[['Песочная кирка','⏳'],['Кирка из прошлого','🕰️'],['Кирка динозавра','🦖'],['Кирка пещерного человека','🦣'],['Кирка рыцаря времени','⌛'],['Кирка парадокса','🌀'],['Кирка хроноса','🕐'],['Кирка конца времён','💫'],['Кирка вечности','♾️'],['Кирка Начала всего','🌅']]),
+ mkCase('Врата Ада',3e10,[['Угольная кирка','🪨'],['Кирка грешника','😰'],['Кирка чертёнка','😈'],['Серная кирка','🧪'],['Кирка демона','👹'],['Кирка инфернала','🔥'],['Кирка палача','⛓️'],['Кирка архидьявола','😈'],['Адское пламя','🌋'],['Кирка Люцифера','👿']]),
+ mkCase('Космическое казино',3e13,[['Фишка-кирка','🎰'],['Кирка из автомата','🕹️'],['Кирка крупье','🃏'],['Кирка рулетки','🎡'],['Кирка везунчика','🍀'],['Кирка джекпота','💎'],['Кирка высокой ставки','🎲'],['Кирка ва-банк','♠️'],['Кирка Туза вселенной','🂡'],['Кирка Бога удачи','🎯']])
+].concat([worldCase()])}
+function worldCase(){return {name:'Змей Мидгарда',price:1e25,fixed:true,skin:['#1f6f4a','#04140c','#8affc1','🐍'],items:[{n:'Октиллионная кирка',v:1e27,w:10,r:'g',e:'💎'},{n:'Кирка Йормунганда',v:5e24,w:90,r:'w',e:'🐍',unlock:'world2'}]}}
+function addCommons(c){
+ if(c.__cm||c.fixed)return;
+ var P=['Тупая','Погнутая','Треснутая','Старая','Ломаная','Дырявая'],V=[.04,.07,.1,.14,.2,.05],E=['⛏️','🔨','⚒️','🪓','⛏️','🔨'];
+ var tw=c.items.reduce(function(a,i){return a+i.w},0);
+ P.forEach(function(p,k){if(c.items.some(function(i){return i.n===p+' кирка «'+c.name+'»'}))return;c.items.push({n:p+' кирка «'+c.name+'»',v:Math.max(1,Math.round(c.price*V[k])),w:+(tw*0.16).toFixed(3),r:'c',e:E[k]})});
+ c.__cm=1;
+}
+function balanceCase(c,target){
+ if(c.__bal||c.fixed||c.name==='Миллиард'){c.__bal=1;return}
+ var cm=c.items.filter(function(i){return i.r==='c'}),nc=c.items.filter(function(i){return i.r!=='c'&&i.r!=='s'});
+ function ev(f){var a=0,b=0;cm.forEach(function(i){a+=i.w*i.v;b+=i.w});nc.forEach(function(i){a+=i.w*f*i.v;b+=i.w*f});return a/b}
+ var lo=.02,hi=4,f;
+ for(var k=0;k<60;k++){f=(lo+hi)/2;if(ev(f)>target*c.price)hi=f;else lo=f}
+ nc.forEach(function(i){i.w=+(i.w*f).toFixed(4)});c.__bal=1;
+}
+function upgradeCases(cs){
+ cs.forEach(function(c){addCommons(c);balanceCase(c,.85)});
+ return cs;
+}
+
 function fresh(){var t=S.set;S=def();S.set=t}
-function def(){return {set:{abbr:true,name:'',icon:''},ver:5,stats:{opens:0,best:null},found:{},bal:1000,luck:0,cases:defCases(),inv:[],sel:0,forced:null}}
+function def(){return {set:{abbr:true,name:'',icon:''},ver:7,world2:false,stats:{opens:0,best:null},found:{},bal:1000,luck:0,cases:defCases(),inv:[],sel:0,forced:null}}
 var S=def(),admCase=0,busy=false,CELL=118,N=1,FAST=false;
 try{var raw=localStorage.getItem('caseSim2');if(raw){var p=JSON.parse(raw);if(p&&p.cases)S=p}}catch(e){}
 if((S.ver||0)<4){S.cases=defCases();S.ver=4;S.sel=0}
 if(S.ver<5){var nb=defCases().filter(function(c){return c.name==='Миллиард'})[0];S.cases.forEach(function(c,i){if(c.name==='Миллиард'&&nb)S.cases[i]=nb});S.ver=5}
+if(S.ver<7){var have={};S.cases.forEach(function(c){have[c.name]=1});newCases().forEach(function(c){if(!have[c.name])S.cases.push(c)});if(S.ver<6)upgradeCases(S.cases);S.cases.sort(function(a,b){return a.price-b.price});S.sel=0;S.forced=null;S.ver=7}
+if(typeof S.world2!=='boolean')S.world2=false;
 if(!S.found)S.found={};if(!S.stats)S.stats={opens:0,best:null};if(!S.set)S.set={abbr:true,name:'',icon:''};
 function save(){try{localStorage.setItem('caseSim2',JSON.stringify(S))}catch(e){}cloudSave()}
 function fmt(n){
   n=Math.round(n);
-  if(!(S.set&&S.set.abbr)||Math.abs(n)<1000)return n.toLocaleString('ru-RU');
-  var U=['','к','М','млрд','трлн','квдрлн','квнтлн','скстлн','септлн','октлн','нонлн','децлн'],e=Math.min(11,Math.floor(Math.log10(Math.abs(n))/3)),v=Math.round(n/Math.pow(1000,e)*100)/100;
-  if(Math.abs(v)>=1000&&e<11){e++;v=Math.round(n/Math.pow(1000,e)*100)/100}
+  if(!isFinite(n))return '∞';
+  var a=Math.abs(n),ab=!!(S.set&&S.set.abbr);
+  if(a>=(ab?1e66:1e24)){
+    var ex=Math.floor(Math.log10(a)),m=a/Math.pow(10,ex),sp='⁰¹²³⁴⁵⁶⁷⁸⁹';
+    while(m>=10){m/=10;ex++}while(m<1){m*=10;ex--}
+    m=Math.round(m*100)/100;if(m>=10){m=1;ex++}
+    return (n<0?'-':'')+String(m).replace('.',',')+'×10'+String(ex).split('').map(function(d){return sp[+d]}).join('');
+  }
+  if(!ab||a<1000)return n.toLocaleString('ru-RU');
+  var U=['','к','М','млрд','трлн','квдрлн','квнтлн','скстлн','септлн','октлн','нонлн','децлн','ундцлн','дуодцлн','тредцлн','кваттлн','квиндцлн','сксдцлн','септдцлн','октдцлн','новдцлн','вигнтлн'],e=Math.min(21,Math.floor(Math.log10(a)/3)),v=Math.round(n/Math.pow(1000,e)*100)/100;
+  if(Math.abs(v)>=1000&&e<21){e++;v=Math.round(n/Math.pow(1000,e)*100)/100}
   return String(v).replace('.',',')+U[e];
 }
 function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
@@ -279,13 +355,13 @@ function pick(c){
 }
 var HEADS=['M6 14 Q24 -2 42 14 L38 18 Q24 8 10 18Z','M5 12 L24 4 L43 12 L40 17 L24 11 L8 17Z','M7 16 Q10 4 24 4 Q38 4 41 16 L36 15 Q33 9 24 9 Q15 9 12 15Z','M4 14 L24 2 L44 14 L40 19 L24 9 L8 19Z','M6 12 L16 6 L24 12 L32 6 L42 12 L38 17 L24 10 L10 17Z','M8 16 Q24 -4 40 16 L35 17 Q24 6 13 17Z','M6 18 L12 6 L24 12 L36 6 L42 18 L36 15 L24 17 L12 15Z'];
 function ico(it,px){
-  px=px||34;var c=RAR[it.r][1],h=0,k,glow=(it.r==='m'||it.r==='l'||it.r==='g'||it.r==='s');
+  px=px||34;var c=RAR[it.r][1],h=0,k,glow=(it.r==='m'||it.r==='l'||it.r==='g'||it.r==='w'||it.r==='s');
   for(k=0;k<it.n.length;k++)h=(h*31+it.n.charCodeAt(k))%7;
   return '<svg width="'+px+'" height="'+px+'" viewBox="0 0 48 48"'+(glow?' style="filter:drop-shadow(0 0 4px '+c+')"':'')+'><rect x="22" y="12" width="4" height="33" rx="2" fill="#a9733a"/><path d="'+HEADS[h]+'" fill="'+c+'" stroke="rgba(0,0,0,.35)" stroke-width="1"/><circle cx="24" cy="45" r="2.5" fill="'+c+'"/></svg>';
 }
 var CP=[['#a3b18a','#344e41','#dad7cd','🪵'],['#9ca3af','#374151','#e5e7eb','🪨'],['#c2410c','#431407','#fdba74','🏺'],['#8a5a2b','#3b2a1a','#f2b84b','⛏️'],['#16a34a','#052e16','#bbf7d0','🌲'],['#64748b','#1e293b','#cbd5e1','⚔️'],['#d97706','#451a03','#fde68a','🌵'],['#7c3aed','#2e1065','#f2b84b','👑'],['#dc2626','#450a0a','#ff9f43','🌋'],['#38bdf8','#082f49','#e0f2fe','❄️'],['#0ea5e9','#0c2a4a','#7dd3fc','🌊'],['#6366f1','#0f0a3c','#c4b5fd','🪐'],['#ec4899','#500724','#fbcfe8','💎'],['#d4a017','#4a3200','#fff1b8','🏰'],['#4b5563','#030712','#a78bfa','🌑'],['#14b8a6','#042f2e','#99f6e4','🌀'],['#ff2d55','#16001f','#ffd60a','💰'],['#f59e0b','#1c1917','#fef3c7','🔱'],['#22d3ee','#083344','#cffafe','☄️'],['#f43f5e','#4c0519','#fecdd3','✨']];
 function caseSvg(i,px){
-  var p=CP[i%CP.length],id='g'+i+'_'+px;
+  var cc=(typeof S==='object'&&S.cases&&S.cases[i])||{},p=cc.skin||CP[i%CP.length],id='g'+i+'_'+px;
   return '<svg class="cimg" width="'+px+'" height="'+Math.round(px*0.8)+'" viewBox="0 0 150 120"><defs><radialGradient id="'+id+'"><stop offset="0" stop-color="'+p[2]+'" stop-opacity=".5"/><stop offset="1" stop-color="'+p[2]+'" stop-opacity="0"/></radialGradient><linearGradient id="'+id+'b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+p[0]+'"/><stop offset="1" stop-color="'+p[1]+'"/></linearGradient></defs><ellipse cx="75" cy="62" rx="70" ry="55" fill="url(#'+id+')"/><rect x="25" y="55" width="100" height="50" rx="8" fill="url(#'+id+'b)" stroke="'+p[2]+'" stroke-width="2"/><path d="M22 58 Q22 28 75 28 Q128 28 128 58Z" fill="url(#'+id+'b)" stroke="'+p[2]+'" stroke-width="2"/><rect x="66" y="52" width="18" height="22" rx="4" fill="'+p[2]+'"/><text x="75" y="48" font-size="26" text-anchor="middle">'+p[3]+'</text></svg>';
 }
 function cell(it){return '<div class="it" style="--c:'+RAR[it.r][1]+'"><i>'+ico(it,44)+'</i><span>'+esc(it.n)+'</span><small>'+fmt(it.v)+'</small></div>'}
@@ -294,7 +370,7 @@ function render(){
   document.getElementById('cases').innerHTML=S.cases.map(function(c,i){
     return '<button class="case" onclick="selCase('+i+')">'+caseSvg(i,150)+'<b>'+c.name+'</b><span>'+fmt(c.price)+' '+cur()+'</span></button>'}).join('');
   if(!busy&&!KEEP)renderStage();
-  applyView();renderIndex();renderSet();renderProf();var inv=document.getElementById('inv');
+  applyView();renderWorld();renderIndex();renderSet();renderProf();var inv=document.getElementById('inv');
   inv.innerHTML=S.inv.length?S.inv.map(function(it,i){return '<div class="it" style="--c:'+RAR[it.r][1]+'" onclick="sell('+i+')" title="Продать">'+'<i>'+ico(it,44)+'</i><span>'+it.n+'</span><small>'+fmt(it.v)+' '+cur()+'</small></div>'}).join(''):'<span class="empty">Пока пусто. Открой кейс.</span>';
 }
 function isFound(c,k){return !!S.found[c.name+'|'+k]}
@@ -317,7 +393,7 @@ function selCase(i){if(busy)return;location.hash='case-'+i}
 function goHome(){if(busy)return;location.hash='home'}
 var KEEP=false,VIEW='home';
 function route(){var m=/^#case-(\d+)$/.exec(location.hash),i=m?+m[1]:-1;if(i>=0&&i<S.cases.length){S.sel=i;VIEW='case'}else VIEW='home';KEEP=false}
-function applyView(){var h=VIEW==='home';['cases','invSec','idxSec','notice'].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display=h?'':'none'});document.getElementById('stage').style.display=h?'none':'';var lb=document.getElementById('lbSec');if(lb)lb.style.display=(h&&ME)?'':'none'}
+function applyView(){var h=VIEW==='home';['worldGate','cases','invSec','idxSec','notice'].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display=h?'':'none'});document.getElementById('stage').style.display=h?'none':'';var lb=document.getElementById('lbSec');if(lb)lb.style.display=(h&&ME)?'':'none'}
 function setN(n){if(busy)return;N=n;KEEP=false;render()}
 function toggleFast(){if(busy)return;FAST=!FAST;KEEP=false;render()}
 function openCase(){
@@ -338,8 +414,9 @@ function openCase(){
   reel.style.transform='translateX(-'+off+'px)';
   setTimeout(function(){
     if(drops.some(function(w){return w.r==='s'})){fresh();busy=false;save();render();renderAdmin();document.getElementById('res').innerHTML='<span style="color:#ff3b3b">❓ Выпал СЕКРЕТ: весь прогресс сброшен.</span>';return}
-    drops.forEach(function(w){S.found[c.name+'|'+c.items.indexOf(w)]=1;S.inv.push({n:w.n,v:w.v,r:w.r,e:w.e})});statDrop(drops);busy=false;save();KEEP=true;render();KEEP=false;tc.classList.add('win');document.getElementById('openBtn').disabled=S.bal<cost;
+    var unl=false;drops.forEach(function(w){S.found[c.name+'|'+c.items.indexOf(w)]=1;S.inv.push({n:w.n,v:w.v,r:w.r,e:w.e});if(w.unlock&&!S[w.unlock]){S[w.unlock]=true;unl=true}});statDrop(drops);busy=false;save();KEEP=true;render();KEEP=false;tc.classList.add('win');document.getElementById('openBtn').disabled=S.bal<cost;
     var g={},sum=0;drops.forEach(function(w){g[w.n]=g[w.n]||{w:w,c:0};g[w.n].c++;sum+=w.v});document.getElementById('res').innerHTML='Выпало на '+fmt(sum)+' '+cur()+(N>1?' (на рулетке показан лучший дроп)':'')+'<div class="inv">'+Object.keys(g).map(function(k){var o=g[k];return '<div class="it" style="--c:'+RAR[o.w.r][1]+'"><i>'+ico(o.w,44)+'</i><span>'+esc(o.w.n)+'</span><small>'+(o.c>1?'×'+o.c+' · ':'')+fmt(o.w.v)+'</small></div>'}).join('')+'</div>';
+    if(unl){save();render();document.getElementById('res').insertAdjacentHTML('afterbegin','<div style="color:#3dffa0;font-weight:700;margin-bottom:8px">🌍 Кирка Йормунганда выбита! Второй мир открыт: кнопка в главном меню.</div>')}
   },fast?50:(quick?1000:4400));
 }
 function pick2(c){var t=total(c),x=Math.random()*t;for(var i=0;i<c.items.length;i++){x-=ew(c.items[i]);if(x<=0)return c.items[i]}return c.items[0]}
@@ -646,7 +723,7 @@ function upTargetItem(){return upTgt===null?null:(upCatalog[upTgt]||null)}
 function upProbability(a,b){return Math.min(95,Math.max(1,Math.round(100*a.v/b.v*10)/10))}
 function upBuildCatalog(){
  upCatalog=[];var s=upSourceItem();
- if(s){S.cases.forEach(function(c){c.items.forEach(function(it,k){if(upOk(it)&&+it.v>+s.v)upCatalog.push({item:it,caseName:c.name,k:k})})});upCatalog.sort(function(a,b){return a.item.v-b.item.v})}
+ if(s){S.cases.forEach(function(c){c.items.forEach(function(it,k){if(upOk(it)&&!it.unlock&&+it.v>+s.v)upCatalog.push({item:it,caseName:c.name,k:k})})});upCatalog.sort(function(a,b){return a.item.v-b.item.v})}
 }
 function upSetResult(t,cls){var el=document.getElementById('upResult');el.textContent=t;el.className='upres '+(cls||'')}
 function upSlot(it,tag,empty){
@@ -717,6 +794,27 @@ function runUpgrade(){
  },duration+60);
 }
 
+
+/* ===== Второй мир ===== */
+function worldCaseName(){var n='';S.cases.forEach(function(c){if(c.items.some(function(i){return i.unlock==='world2'}))n=c.name});return n}
+function worldPick(open,px){
+ var head=open?'url(#wpg'+px+')':'#6b7280',st=open?'#0b3d2a':'#374151',hd=open?'#a9733a':'#5b5348',
+ defs=open?'<defs><linearGradient id="wpg'+px+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8affc1"/><stop offset="1" stop-color="#1fbf7a"/></linearGradient></defs>':'',
+ extra=open?'<circle cx="32" cy="21" r="3" fill="#fff" opacity=".85"/><path d="M10 10l3 4M54 10l-3 4M32 2v6" stroke="#8affc1" stroke-width="2" stroke-linecap="round"/>'
+  :'<path d="M32 8 L28 16 L35 21 L29 29 L33 35" fill="none" style="stroke:var(--panel)" stroke-width="2.6" stroke-linejoin="round"/><path d="M29 29 L21 32 M35 21 L43 19 M28 16 L22 13" fill="none" style="stroke:var(--panel)" stroke-width="1.6" stroke-linecap="round"/><path d="M27 42 L37 45" style="stroke:var(--panel)" stroke-width="2.4" stroke-linecap="round"/>';
+ return '<svg width="'+px+'" height="'+px+'" viewBox="0 0 64 64" style="'+(open?'filter:drop-shadow(0 0 6px #3dffa0)':'filter:grayscale(1)')+'">'+defs+'<rect x="29" y="16" width="6" height="44" rx="3" fill="'+hd+'"/><path d="M5 26 Q32 -4 59 26 L53 31 Q32 12 11 31Z" fill="'+head+'" stroke="'+st+'" stroke-width="1.5"/>'+extra+'</svg>';
+}
+function renderWorld(){
+ var g=document.getElementById('worldGate');if(!g)return;var o=!!S.world2;
+ g.className='world '+(o?'open':'locked');
+ g.innerHTML='<span class="wg-ico">'+worldPick(o,52)+'</span><span class="wg-tx"><b>Второй мир</b><small id="wgHint">'+(o?'Кирка Йормунганда восстановлена. Нажми, чтобы войти.':'Кирка Йормунганда треснула и не работает. Выбей её в кейсе «'+esc(worldCaseName())+'».')+'</small></span><span class="wg-st">'+(o?'➜':'🔒')+'</span>';
+}
+function openWorld(){
+ if(busy)return;
+ if(!S.world2){var g=document.getElementById('worldGate');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');var h=document.getElementById('wgHint');if(h)h.style.color='#ff6b6b';return}
+ document.getElementById('wdIco').innerHTML=worldPick(true,96);
+ document.getElementById('worldDialog').showModal();
+}
 </script>
 </body>
 </html>
