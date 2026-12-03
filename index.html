@@ -69,13 +69,14 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .it i{display:flex;justify-content:center}
 .it.win{outline:3px solid var(--gold);outline-offset:-3px}
 .pool svg,.admin svg,.res svg{display:inline-block;vertical-align:-4px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
   <h1>Кейс-симулятор</h1>
-  <div class="bal"><span class="coin" id="bal"></span><span id="who"></span><button class="btn ghost" onclick="openProfile()">Профиль</button><button class="btn ghost" onclick="openSet()">Настройки</button><button class="btn ghost" onclick="toggleAdmin()">Админ-панель</button></div>
+  <div class="bal"><span class="coin" id="bal"></span><span id="who"></span><button class="btn ghost" onclick="openProfile()">Профиль</button><button class="btn ghost" onclick="openSet()">Настройки</button><button id="adminAccess" class="btn ghost" onclick="toggleAdmin()" hidden>Админ-панель</button></div>
 </header>
 <div class="cases" id="cases"></div>
 <section class="stage" id="lbSec" style="display:none"><div class="row" style="justify-content:space-between"><h2 style="font-size:16px">Лучшие дропы игроков</h2><button class="btn ghost" onclick="loadBoard()">Обновить</button></div><p id="prof" class="empty" style="margin:8px 0"></p><div id="lb"></div></section>
@@ -103,13 +104,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <p id="auE" style="color:#ff5a5a;min-height:22px;margin:0 0 10px"></p>
   <div class="row"><button class="btn" onclick="authGo()" id="auGo">Войти</button><button class="btn ghost" onclick="authMode()" id="auSw">Регистрация</button><button class="btn ghost" onclick="this.closest('dialog').close()">Играть офлайн</button></div>
 </dialog>
-<dialog id="pwd">
-  <h2 style="font-size:16px">Админ-панель</h2>
-  <label class="sr">Пароль<input type="password" id="pwdIn" inputmode="numeric" autocomplete="off" onkeydown="if(event.key==='Enter')checkPwd()"></label>
-  <p id="pwdErr" style="color:#ff5a5a;min-height:22px;margin:0 0 10px"></p>
-  <div class="row"><button class="btn" onclick="checkPwd()">Войти</button><button class="btn ghost" onclick="this.closest('dialog').close()">Отмена</button></div>
-</dialog>
-<aside class="admin" id="admin" aria-label="Админ-панель">
+
+<aside hidden class="admin" id="admin" aria-label="Админ-панель">
   <div class="row" style="justify-content:space-between"><h2 style="font-size:16px">Админ-панель</h2><button class="btn ghost" onclick="toggleAdmin()">Закрыть</button></div>
   <h3>Игроки (<span id="aPCnt">0</span>)</h3><div id="aPlayers" style="max-height:200px;overflow:auto;font-size:13px"></div>
   <h3>Баланс</h3>
@@ -280,29 +276,21 @@ function pick2(c){var t=total(c),x=Math.random()*t;for(var i=0;i<c.items.length;
 function sell(i){if(busy)return;S.bal+=S.inv[i].v;S.inv.splice(i,1);save();render()}
 function sellAll(){if(busy)return;S.inv.forEach(function(i){S.bal+=i.v});S.inv=[];save();render()}
 /* admin */
-var ADM=false;
+var ADMIN_UID='d2e8d620-f395-47e1-ad07-8bde0ce3478c';
+function isAdmin(){return !!ME && ME.id===ADMIN_UID;}
+function updateAdminAccess(){
+  var allowed=isAdmin();
+  document.getElementById('adminAccess').hidden=!allowed;
+  document.getElementById('admin').hidden=!allowed;
+  if(!allowed)document.getElementById('admin').classList.remove('open');
+}
 function toggleAdmin(){
+  if(!isAdmin())return;
   var a=document.getElementById('admin');
-  if(a.classList.contains('open')){a.classList.remove('open');return}
-  if(!ADM){document.getElementById('pwdIn').value='';document.getElementById('pwdErr').textContent='';document.getElementById('pwd').showModal();return}
+  if(a.classList.contains('open')){a.classList.remove('open');return;}
   a.classList.add('open');renderAdmin();
 }
-var PW_SALT='ec9ccd84c8896c28a1d776c5',PW_HASH='d7362d855dfb94bdc8352d88e2884a1629b2c9c6bc96e9f284868493528ac2d1',FAILS=0,LOCK=0;
-async function pwHash(pw){
-  var enc=new TextEncoder(),k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
-  var b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(PW_SALT),iterations:300000,hash:'SHA-256'},k,256);
-  return Array.from(new Uint8Array(b)).map(function(x){return ('0'+x.toString(16)).slice(-2)}).join('');
-}
-async function checkPwd(){
-  var v=document.getElementById('pwdIn').value,err=document.getElementById('pwdErr');
-  if(Date.now()<LOCK){err.textContent='Слишком много попыток, подожди 30 секунд';return}
-  if(!(window.crypto&&crypto.subtle)){err.textContent='Этот браузер не поддерживает проверку пароля';return}
-  err.textContent='Проверка…';
-  var ok=false;try{ok=(await pwHash(v))===PW_HASH}catch(e){}
-  if(ok){FAILS=0;ADM=true;document.getElementById('pwd').close();toggleAdmin()}
-  else{if(++FAILS>=5){LOCK=Date.now()+30000;FAILS=0}err.textContent='Неверный пароль';document.getElementById('pwdIn').select()}
-}
-function renderAdmin(){loadPlayers();
+function renderAdmin(){if(!isAdmin())return;loadPlayers();
   document.getElementById('luck').value=S.luck;document.getElementById('luckV').textContent=S.luck;
   document.getElementById('aCase').innerHTML=S.cases.map(function(c,i){return '<option value="'+i+'"'+(i===admCase?' selected':'')+'>'+c.name+'</option>'}).join('');
   var c=S.cases[admCase],t=total(c);
@@ -313,15 +301,15 @@ function renderAdmin(){loadPlayers();
     var on=S.forced&&S.forced.c===admCase&&S.forced.i===k;return '<option value="'+k+'"'+(on?' selected':'')+'>'+i.n+'</option>'}).join('');
 }
 function addBal(add){var v=parseFloat(document.getElementById('aAmt').value)||0;S.bal=add?S.bal+v:v;save();render()}
-function setLuck(v){S.luck=+v;document.getElementById('luckV').textContent=v;save();render();renderAdminTable()}
+function setLuck(v){if(!isAdmin())return;S.luck=+v;document.getElementById('luckV').textContent=v;save();render();renderAdminTable()}
 function renderAdminTable(){if(!document.getElementById('admin').classList.contains('open'))return;var c=S.cases[admCase],t=total(c);
   var rows=document.querySelectorAll('#aTable tr');c.items.forEach(function(i,k){rows[k+1].lastChild.textContent=(ew(i)/t*100).toFixed(2)+'%'})}
-function setW(k,v){S.cases[admCase].items[k].w=Math.max(0,parseFloat(v)||0);if(total(S.cases[admCase])<=0)S.cases[admCase].items[k].w=1;save();render();renderAdmin()}
-function setName(k,v){S.cases[admCase].items[k].n=v.trim()||'Предмет';save();render()}
-function setPrice(v){S.cases[admCase].price=Math.max(0,parseFloat(v)||0);save();render()}
-function setForce(v){S.forced=v===''?null:{c:admCase,i:+v};save()}
-function unlockAll(){S.cases.forEach(function(c){c.items.forEach(function(i,k){S.found[c.name+'|'+k]=1})});save();render();renderAdmin()}
-function resetAll(){if(confirm('Сбросить баланс, инвентарь и шансы?')){fresh();save();render();renderAdmin()}}
+function setW(k,v){if(!isAdmin())return;S.cases[admCase].items[k].w=Math.max(0,parseFloat(v)||0);if(total(S.cases[admCase])<=0)S.cases[admCase].items[k].w=1;save();render();renderAdmin()}
+function setName(k,v){if(!isAdmin())return;S.cases[admCase].items[k].n=v.trim()||'Предмет';save();render()}
+function setPrice(v){if(!isAdmin())return;S.cases[admCase].price=Math.max(0,parseFloat(v)||0);save();render()}
+function setForce(v){if(!isAdmin())return;S.forced=v===''?null:{c:admCase,i:+v};save()}
+function unlockAll(){if(!isAdmin())return;S.cases.forEach(function(c){c.items.forEach(function(i,k){S.found[c.name+'|'+k]=1})});save();render();renderAdmin()}
+function resetAll(){if(!isAdmin())return;if(confirm('Сбросить баланс, инвентарь и шансы?')){fresh();save();render();renderAdmin()}}
 window.addEventListener('hashchange',function(){if(busy)return;route();render();window.scrollTo(0,0)});
 
 /* ===== онлайн (Supabase) ===== */
@@ -382,7 +370,7 @@ async function afterLogin(user){
       localStorage.setItem('caseSim2',JSON.stringify(S));
     }
   }catch(e){console.warn('Не удалось загрузить облачное сохранение:',e)}
-  renderWho();render();loadBoard();cloudSave();
+  updateAdminAccess();renderWho();render();loadBoard();cloudSave();
   if(!window._boardRefreshTimer)window._boardRefreshTimer=setInterval(loadBoard,30000);
 }
 async function logout(){
@@ -409,7 +397,7 @@ async function loadPlayers(){
 }
 async function initOnline(){
   if(!SB_URL||!SB_KEY||!window.supabase)return;
-  SB=window.supabase.createClient(SB_URL,SB_KEY);renderWho();
+  SB=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});renderWho();
   var r=await SB.auth.getSession();
   if(r.data&&r.data.session)afterLogin(r.data.session.user);else showAuth();
 }
@@ -474,6 +462,7 @@ route();render();initOnline();
   };
 
   window.loadPlayers=async function(){
+    if(!isAdmin())return;
     var el=document.getElementById('aPlayers');
     if(!el)return;
     if(!SB||!ME){el.innerHTML='<span class="empty">Войди в аккаунт, чтобы загрузить игроков.</span>';return;}
@@ -508,6 +497,7 @@ route();render();initOnline();
   window.selectAdminPlayer=function(id){selectedPlayerId=id;};
 
   window.addBal=async function(add){
+    if(!isAdmin())return;
     var amount=Number(document.getElementById('aAmt').value);
     if(!Number.isFinite(amount)||amount<0){alert('Введи корректную сумму (не меньше 0).');return;}
     if(!SB||!ME){alert('Сначала войди в аккаунт.');return;}
@@ -529,14 +519,14 @@ route();render();initOnline();
         render();
       }
       await loadPlayers();
-      alert(add?'Баланс игрока пополнен.':'Баланс игрока установлен.');
+      
     }catch(e){
-      alert('Не удалось изменить баланс: '+(e.message||'проверь права администратора и SQL-настройки'));
     }
   };
 
   var oldToggleAdmin=window.toggleAdmin;
   window.toggleAdmin=function(){
+    if(!isAdmin())return;
     var wasOpen=document.getElementById('admin').classList.contains('open');
     oldToggleAdmin();
     var isOpen=document.getElementById('admin').classList.contains('open');
@@ -554,6 +544,9 @@ route();render();initOnline();
 
   var oldLogout=window.logout;
   window.logout=async function(){
+    document.getElementById("adminAccess").hidden=true;
+    document.getElementById("admin").classList.remove("open");
+    document.getElementById("admin").hidden=true;
     if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;}
     await oldLogout();
   };
